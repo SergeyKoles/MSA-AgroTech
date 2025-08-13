@@ -1,0 +1,89 @@
+@startuml вариант 1, MVP Комплекс управления животноводством
+
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+' === Участники ===
+Person(животновод, "Животновод", "Использует систему")
+Person(зоотехник, "Оператор-зоотехник", "Использует систему")
+
+System_Boundary(платформа, "АгроПром Х - Цифровая платформа") {
+
+
+
+    Container_Boundary(данные, "Хранилища данных") {
+        ContainerDb(dwh, "Data Warehouse", "ClickHouse", "Структурированные данные")
+        ContainerDb(data_lake, "Data Lake", "MinIO", "Сырые данные (S3-совместимое)")
+    }
+
+    Container(kafka, "Брокер сообщений", "Apache Kafka", "Шина данных")
+    System_Boundary(центральный_сервер, "Комплекс управления животноводством") {
+        Container(веб_интерфейс, "Веб-интерфейс", "React", "Управление фермами")
+        ContainerDb(storage, "xранилище","PostgeSQL", "")
+        Container_Boundary(управление_фермами, "Сервис управления животноводством", Java, "Управление и агрегация данных с ферм"){
+            Component(kafka_controller, "KafkaController")
+            Component(repository, "Repository")
+            Component(livestock_controller, "LiveStockController")
+            Component(livestock_Service, "LiveStockService")
+'            Component(farms_service, "FarmsService")
+            Rel(kafka, kafka_controller, "Публикует данные", "Kafka Protocol")
+            Rel(kafka_controller, kafka, "Публикует данные", "Kafka Protocol")
+            Rel(repository, storage, "")
+            Rel(livestock_controller, livestock_Service, "")
+            Rel(веб_интерфейс, livestock_controller, "Использует", "REST API")
+            Rel(livestock_Service, repository, "")
+'            Rel(livestock_Service, farms_service, "")
+            Rel(livestock_Service, kafka_controller, "")
+        }
+
+        System_Boundary(агент_управления_фермой, "Автономная система управления фермой") {
+                Container(модуль_видеоаналитики, "Сервис видеоаналитики", "Python, C++", "Обработка видео")
+                Container(камеры_на_фермах, "Камеры наблюдения на фермах", "Python", "Видео изображение")
+                Container(датчики_воды_еды, "Датчики кормушек и поилок", "Python", "Данные датчиков")
+                Container(модуль_жизнеобеспечения, "Сервис жизнеобеспечения", "Python", "Предобработка данных от датчиков")
+                ContainerDb(agent_storage, "xранилище","PostgeSQL", "")
+                Container(веб_интерфейс_агент, "Веб-интерфейс", "React", "Управление фермой")
+                Container_Boundary(управление_животноводством, "Сервис управления фермой", "Java", "Управление фермой, оповещения оператору"){
+                    Component(videos, "VideoController")
+                    Component(sensors, "SensorsController")
+                    Component(kafka_controller_agent, "KafkaController")
+                    Component(repository_agent, "Repository")
+                    Component(sync_service, "SyncService")
+                    Component(notification, "NotificationController")
+                    Component(notification_service, "NotificationService")
+                    Component(farm_controller, "FarmController")
+                    Component(farm_service, "FarmService")
+                    Rel(модуль_видеоаналитики, videos, "")
+                    Rel(модуль_жизнеобеспечения, sensors, "")
+                    Rel(kafka_controller_agent, kafka, "Публикует данные", "Kafka Protocol")
+                    Rel(repository_agent, agent_storage, "PostgeSQL", "")
+                    Rel(sync_service, repository_agent, "")
+                    Rel(videos, farm_service, "")
+                    Rel(sensors, farm_service, "")
+                    Rel(sync_service, kafka_controller_agent, "")
+                    Rel(notification, notification_service, "")
+                    Rel(веб_интерфейс_агент, notification, "Использует", "REST API")
+                    Rel(веб_интерфейс_агент, farm_controller, "Использует", "REST API")
+                    Rel(farm_controller, farm_service, "")
+                    Rel(farm_service, repository_agent, "")
+                    Rel(notification_service, repository_agent, "")
+                }
+
+            }
+    }
+
+}
+
+' === Взаимосвязи ===
+Rel(животновод, веб_интерфейс_агент, "Использует")
+Rel(зоотехник, веб_интерфейс, "Использует")
+Rel(датчики_воды_еды, модуль_жизнеобеспечения, "Передает данные")
+Rel(камеры_на_фермах, модуль_видеоаналитики, "Потоковое видео")
+
+' Центральная Kafka
+Rel(kafka, data_lake, "Сырые данные", "Kafka Connect+S3")
+Rel(kafka, dwh, "Трансформированные данные", "ETL+Airflow")
+
+
+@enduml
