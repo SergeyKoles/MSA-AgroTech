@@ -1,0 +1,105 @@
+@startuml вариант 1,  MVP Комплекс управления животноводством
+
+rectangle "Сервис управления животноводства" as livestock{
+
+    class Farm {
+        ...
+    }
+
+    class Role {
+        ...
+    }
+
+    class User {
+        +role:Role
+    }
+    class LiveStockController {
+        +createFarm():Farm
+        +updateFarm():Void
+        +deleteFarm():Viod
+        +getFarms():List<Farm>
+    }
+    class LiveStockService {
+        ...
+    }
+    class LiveStockRepository {
+        ...
+    }
+    class AuthController {
+        ...
+    }
+    class SyncController {
+        ...
+    }
+    class KafkaController {
+        +sendMessage():Json
+        +getMessage():Json
+    }
+    class AuthService {
+        +user:User
+    }
+    class AuthRepository {
+        ...
+    }
+
+    LiveStockController --> LiveStockService
+    LiveStockService --> LiveStockRepository
+    LiveStockService --> KafkaController
+    AuthController --> AuthService
+    AuthService --> AuthRepository
+    SyncController --> LiveStockService
+}
+rectangle "Сервис управления фермой" as farm{
+    class NotificationController{
+        ...
+    }
+    class NotificationService{
+        ...
+    }
+    class FarmController {
+        ...
+    }
+    class FarmService{
+        ...
+    }
+    class SyncService{
+        ...
+    }
+    class Repository{
+        ...
+    }
+    class SyncRestClient{
+        ...
+    }
+    class SensorsController{
+        ...
+    }
+    class VideoController{
+        ...
+    }
+
+    NotificationController --> NotificationService
+    FarmController --> FarmService
+    VideoController --> FarmService
+    SensorsController --> FarmService
+    FarmService --> Repository
+    NotificationService --> Repository
+    SyncService --> Repository
+    SyncService --> SyncRestClient
+}
+
+database "Postgresql" as db {
+}
+database "Postgresql" as db_farm {
+}
+
+rectangle "Брокер сообщений" {
+    rectangle "Apache Kafka" as kafka {
+    }
+}
+farm.SyncRestClient --> livestock.SyncController
+livestock.KafkaController <--> kafka
+livestock.AuthRepository --> db
+livestock.LiveStockRepository --> db
+farm.Repository --> db_farm
+@enduml
